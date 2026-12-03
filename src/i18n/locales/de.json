@@ -58,6 +58,7 @@
   "result.replay": "Nochmal spielen",
 
   "game.level": "Level {{level}}",
+  "game.newRegion": "Neue Region: {{region}}",
   "game.mistakes": "Fehler: {{n}}",
   "game.flipHint": "🔄  Tippe auf das Schiff, das du drehen willst",
   "game.unsolvable": "Wenn du dieses Schiff drehst, wird das Level unlösbar. Wähle ein anderes",

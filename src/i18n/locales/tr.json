@@ -58,6 +58,7 @@
   "result.replay": "Tekrar oyna",
 
   "game.level": "Level {{level}}",
+  "game.newRegion": "Yeni bölge: {{region}}",
   "game.mistakes": "Hata: {{n}}",
   "game.flipHint": "🔄  Yönünü çevireceğin gemiye dokun",
   "game.unsolvable": "Bu gemiyi çevirirsen level çözülemez, başka gemi seç",

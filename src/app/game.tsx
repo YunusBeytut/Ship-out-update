@@ -2,6 +2,7 @@ import { COMBO_PRAISE_EVERY, playSound, preloadSounds, startMusic } from '@/audi
 import { Board } from '@/components/board/Board';
 import { FloatingAccessory } from '@/components/board/FloatingAccessory';
 import { Water } from '@/components/board/Water';
+import { isRegionEntryLevel, regionIndexFor, regionName } from '@/constants/regions';
 import { HudButton } from '@/components/hud/HudButton';
 import { Hearts } from '@/components/hud/Hearts';
 import { colors } from '@/constants/theme';
@@ -199,6 +200,7 @@ export default function Game() {
     const [flipAdError, setFlipAdError] = useState(false);
     const [notice, setNotice] = useState<string | null>(null);
     const noticeTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+    const regionEntry = isRegionEntryLevel(levelNo);
 
     const showNotice = (text: string) => {
         setNotice(text);
@@ -211,6 +213,12 @@ export default function Game() {
         },
         [],
     );
+
+    useEffect(() => {
+        if (regionEntry) {
+            showNotice(t('game.newRegion', { region: regionName(regionIndexFor(levelNo), t) }));
+        }
+    }, [levelNo, regionEntry, t]);
 
     // Kombo: her 5 hatasız çıkışta küçük bir "Mükemmel!" yazısı belirir, kısa süre kalıp kaybolur.
     const [praise, setPraise] = useState<number | null>(null);
@@ -468,7 +476,7 @@ export default function Game() {
     return (
         <View style={s.root}>
             {/* Tam ekran su: en altta, güvenli alanın da arkasında. */}
-            <Water />
+            <Water levelNo={levelNo} />
             {accessory ? (
                 <FloatingAccessory key={`${levelNo}-${accessory.id}`} source={accessory.source} size={accessory.size} />
             ) : null}

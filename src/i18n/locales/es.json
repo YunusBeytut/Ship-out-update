@@ -58,6 +58,7 @@
   "result.replay": "Jugar de nuevo",
 
   "game.level": "Nivel {{level}}",
+  "game.newRegion": "Nueva región: {{region}}",
   "game.mistakes": "Errores: {{n}}",
   "game.flipHint": "🔄  Toca el barco que quieras girar",
   "game.unsolvable": "Si giras este barco, el nivel no tendría solución. Elige otro",

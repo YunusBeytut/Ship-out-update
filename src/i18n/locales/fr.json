@@ -58,6 +58,7 @@
   "result.replay": "Rejouer",
 
   "game.level": "Niveau {{level}}",
+  "game.newRegion": "Nouvelle région : {{region}}",
   "game.mistakes": "Erreurs : {{n}}",
   "game.flipHint": "🔄  Touche le bateau à retourner",
   "game.unsolvable": "Retourner ce bateau rendrait le niveau impossible, choisis-en un autre",

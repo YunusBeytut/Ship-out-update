@@ -13,6 +13,7 @@ import { StyleSheet, View, useWindowDimensions } from 'react-native';
 import { useDerivedValue, useFrameCallback, useSharedValue } from 'react-native-reanimated';
 import { useHarborStore } from '@/harbor/harborStore';
 import { harborById } from '@/state/harbors';
+import { regionThemeFor } from '@/constants/regions';
 import { EPOCH, MAX_RIPPLES, MAX_WAKES, rippleData, setWaterOrigin, wakeData } from './ripples';
 
 /**
@@ -62,6 +63,8 @@ const SLOW_FRAMES_TO_LOW = 45;
 const WATER_SHADER = `
 uniform shader image;
 uniform float time;
+uniform float region;
+uniform float2 resolution;
 uniform float4 rip[${MAX_RIPPLES}];
 uniform float4 wa[${MAX_WAKES}];
 uniform float4 wb[${MAX_WAKES}];
@@ -111,6 +114,17 @@ float noise(float2 p) {
 
 float waterMask(half4 c) {
   return smoothstep(MASK_LO, MASK_HI, float(c.b) - float(c.r));
+}
+
+float ovalMask(float2 p, float2 center, float2 radius) {
+  float d = length((p - center) / radius);
+  return 1.0 - smoothstep(0.88, 1.0, d);
+}
+
+float segmentDistance(float2 p, float2 a, float2 b) {
+  float2 ab = b - a;
+  float u = clamp(dot(p - a, ab) / max(dot(ab, ab), 0.000001), 0.0, 1.0);
+  return length(p - (a + u * ab));
 }
 
 // Geminin V şeklindeki izi. A = (başlangıç x, y, zaman, güç), B = (yön x, yön y, yol uzunluğu, -).
@@ -265,6 +279,47 @@ half4 main(float2 xy) {
   half4 col = mix(c0, cd, half(k2));
   float3 rgb = float3(col.rgb);
 
+  float aspect = resolution.x / max(resolution.y, 1.0);
+  float2 uv = xy / resolution;
+  float2 p = float2(uv.x * aspect, uv.y);
+  float3 tint = region < 0.5 ? float3(0.10, 0.43, 0.58)
+             : region < 1.5 ? float3(0.37, 0.75, 0.82)
+             : region < 2.5 ? float3(0.08, 0.57, 0.39)
+             : region < 3.5 ? float3(0.04, 0.12, 0.34)
+             : float3(0.38, 0.51, 0.57);
+  rgb = mix(rgb, rgb * 0.48 + tint * 0.52, m0 * 0.64);
+
+  if (region > 0.5 && region < 1.5) {
+    float ice = max(ovalMask(p, float2(aspect * 0.22, 0.72), float2(0.04, 0.02)),
+                    ovalMask(p, float2(aspect * 0.72, 0.62), float2(0.03, 0.016)));
+    rgb = mix(rgb, float3(0.82, 0.97, 1.0), ice * m0);
+  } else if (region > 1.5 && region < 2.5) {
+    float2 island = float2(aspect * 0.28, 0.70);
+    float sand = ovalMask(p, island, float2(0.055, 0.025)) * m0;
+    float land = ovalMask(p, island, float2(0.04, 0.018)) * m0;
+    float palm = 1.0 - smoothstep(0.002, 0.004,
+      segmentDistance(p, island + float2(0.0, -0.006), island + float2(0.0, -0.045)));
+    float fronds = max(
+      1.0 - smoothstep(0.002, 0.004, segmentDistance(p, island + float2(0.0, -0.045), island + float2(-0.02, -0.052))),
+      1.0 - smoothstep(0.002, 0.004, segmentDistance(p, island + float2(0.0, -0.045), island + float2(0.02, -0.052)))
+    );
+    rgb = mix(rgb, float3(0.87, 0.72, 0.42), sand);
+    rgb = mix(rgb, float3(0.17, 0.48, 0.27), land);
+    rgb = mix(rgb, float3(0.12, 0.35, 0.19), palm * m0);
+    rgb = mix(rgb, float3(0.21, 0.55, 0.30), fronds * m0);
+  } else if (region > 2.5 && region < 3.5) {
+    float2 lamp1 = p - float2(aspect * 0.22, 0.62);
+    float2 lamp2 = p - float2(aspect * 0.72, 0.72);
+    float2 lamp3 = p - float2(aspect * 0.88, 0.50);
+    float glow = (exp(-dot(lamp1, lamp1) * 5200.0)
+                + exp(-dot(lamp2, lamp2) * 5200.0)
+                + exp(-dot(lamp3, lamp3) * 5200.0)) * m0;
+    rgb += float3(1.0, 0.65, 0.24) * glow * 0.35;
+  } else if (region > 3.5) {
+    float fog = smoothstep(0.48, 0.82, noise(xy / 190.0 + float2(t * 0.025, 0.0))) * 0.3 * m0;
+    rgb = mix(rgb, float3(0.72, 0.81, 0.84), fog);
+  }
+
   // Işık lekeleri ve ince dalga gölgesi, sadece suda.
   float n = noise(xy / 75.0 + float2(t * 0.20, -t * 0.12));
   float glint = pow(smoothstep(0.60, 0.92, n), 2.0) * GLINT_GAIN;
@@ -299,14 +354,23 @@ if (!effect) {
   console.warn('Water: shader derlenemedi, resim hareketsiz çizilecek.');
 }
 
-type Props = { source?: number | string };
+const FALLBACK_WATER_COLORS: string[][] = [
+  ['#0A66D8', '#00DDFF'],
+  ['#397D9B', '#D6FAFF'],
+  ['#087F64', '#5DF4B0'],
+  ['#061434', '#223A81'],
+  ['#637F8A', '#C0D3D7'],
+];
+
+type Props = { source?: number | string; levelNo?: number };
 
 /** Tam ekran resimli, suyu hareketli arka plan. Dokunmayı yutmaz. */
-export function Water({ source }: Props) {
+export function Water({ source, levelNo = 1 }: Props) {
   const { width, height } = useWindowDimensions();
   const selected = useHarborStore((s) => s.selected);
   const image = useImage(source ?? harborById(selected).source);
   const rootRef = useRef<ComponentRef<typeof View>>(null);
+  const region = regionThemeFor(levelNo);
 
   // Zaman: duvar saatinden okunur. Dalgaların başlangıç zamanı (ripples.ts) de aynı saatten
   // damgalanır, yani iki taraf aynı tabanı kullanır ve aralarında sapma olmaz.
@@ -339,6 +403,8 @@ export function Water({ source }: Props) {
 
   const uniforms = useDerivedValue(() => ({
     time: time.value,
+    region,
+    resolution: vec(width, height),
     rip: rippleData.value,
     wa: wakeData.value.a,
     wb: wakeData.value.b,
@@ -369,7 +435,7 @@ export function Water({ source }: Props) {
               <ImageShader image={image} fit="fill" x={x} y={0} width={w} height={h} />
             </Shader>
           ) : (
-            <LinearGradient start={vec(0, 0)} end={vec(0, height)} colors={['#0A66D8', '#00DDFF']} />
+            <LinearGradient start={vec(0, 0)} end={vec(0, height)} colors={FALLBACK_WATER_COLORS[region]} />
           )}
         </Rect>
       </Canvas>

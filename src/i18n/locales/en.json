@@ -58,6 +58,7 @@
   "result.replay": "Play again",
 
   "game.level": "Level {{level}}",
+  "game.newRegion": "New region: {{region}}",
   "game.mistakes": "Mistakes: {{n}}",
   "game.flipHint": "🔄  Tap the ship you want to flip",
   "game.unsolvable": "Flipping this ship would make the level unsolvable, pick another one",
