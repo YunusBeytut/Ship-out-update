@@ -201,6 +201,7 @@ export default function Game() {
     const [notice, setNotice] = useState<string | null>(null);
     const noticeTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
     const regionEntry = isRegionEntryLevel(levelNo);
+    const [regionBanner, setRegionBanner] = useState<string | null>(null);
 
     const showNotice = (text: string) => {
         setNotice(text);
@@ -215,10 +216,15 @@ export default function Game() {
     );
 
     useEffect(() => {
-        if (regionEntry) {
-            showNotice(t('game.newRegion', { region: regionName(regionIndexFor(levelNo), t) }));
+        if (!regionEntry || session?.level.levelNo !== levelNo) {
+            setRegionBanner(null);
+            return;
         }
-    }, [levelNo, regionEntry, t]);
+
+        setRegionBanner(t('game.newRegion', { region: regionName(regionIndexFor(levelNo), t) }));
+        const timer = setTimeout(() => setRegionBanner(null), 3000);
+        return () => clearTimeout(timer);
+    }, [levelNo, regionEntry, session?.level.levelNo, t]);
 
     // Kombo: her 5 hatasız çıkışta küçük bir "Mükemmel!" yazısı belirir, kısa süre kalıp kaybolur.
     const [praise, setPraise] = useState<number | null>(null);
@@ -470,7 +476,7 @@ export default function Game() {
     const tutorialLive = tutorialStep != null && playing && !tutorialEndOpen;
     const tutorialText = tutorialLive ? tt(tutorialStep.textKey) : null;
     const handTarget = tutorialLive && tutorialStep.target != null ? tutorialStep.target : null;
-    const banner = notice ?? tutorialText ?? (flipArmed ? t('game.flipHint') : null);
+    const banner = regionBanner ?? notice ?? tutorialText ?? (flipArmed ? t('game.flipHint') : null);
     const tutorialBanner = !notice && tutorialText != null;
 
     return (
@@ -526,10 +532,17 @@ export default function Game() {
                     />
                     {banner ? (
                         <View
-                            style={[s.banner, notice ? s.bannerWarn : null, tutorialBanner ? s.bannerTutorial : null]}
+                            style={[
+                                s.banner,
+                                regionBanner ? s.bannerRegion : null,
+                                notice && !regionBanner ? s.bannerWarn : null,
+                                tutorialBanner && !regionBanner ? s.bannerTutorial : null,
+                            ]}
                             pointerEvents="none"
                         >
-                            <Text style={[s.bannerText, tutorialBanner ? s.bannerTextTutorial : null]}>{banner}</Text>
+                            <Text style={[s.bannerText, tutorialBanner && !regionBanner ? s.bannerTextTutorial : null]}>
+                                {banner}
+                            </Text>
                         </View>
                     ) : null}
                     {inTutorial && !tutorialEndOpen ? (
@@ -792,6 +805,13 @@ const s = StyleSheet.create({
         backgroundColor: 'rgba(11,60,93,0.95)',
         borderColor: 'rgba(255,255,255,0.35)',
         borderBottomColor: '#06263D',
+    },
+    bannerRegion: {
+        paddingHorizontal: 20,
+        paddingVertical: 10,
+        backgroundColor: 'rgba(13,57,81,0.96)',
+        borderColor: 'rgba(191,239,250,0.9)',
+        borderBottomColor: '#08364B',
     },
     bannerText: { color: '#FFFFFF', fontSize: 13, fontWeight: '800', textAlign: 'center' },
     // Tutorial yönergesi: oyunun turuncu dilinde, normal banner'dan büyük.
